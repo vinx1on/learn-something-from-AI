@@ -42,6 +42,9 @@
     .continue { background: #21604e; color: #fff; }
     #scenario { font-size: 1.15rem; font-weight: 650; }
     #feedback:not(:empty) { padding: .75rem; border-radius: .65rem; background: #edf4ef; }
+    .progress { margin-top: 1.25rem; padding-top: .85rem; border-top: 1px solid #ceded5; }
+    .progress p { margin: 0 0 .35rem; font-variant-numeric: tabular-nums; }
+    progress { display: block; width: 100%; height: .65rem; accent-color: #21604e; }
   </style>
 </head>
 <body>
@@ -61,6 +64,10 @@
       </div>
       <p id="feedback" role="status"></p>
       <button type="button" class="continue" id="next" hidden>下一題</button>
+      <div class="progress">
+        <p id="progress-text" role="status"></p>
+        <progress id="progress-bar" aria-label="本輪答題進度"></progress>
+      </div>
     </section>
   </main>
   <script>
@@ -87,8 +94,18 @@
     const answers = document.querySelectorAll('[data-side]');
     const feedback = document.querySelector('#feedback');
     const next = document.querySelector('#next');
+    const progressText = document.querySelector('#progress-text');
+    const progressBar = document.querySelector('#progress-bar');
     const speech = window.speechSynthesis;
     let questionIndex = 0;
+    let answered = 0;
+    let correct = 0;
+    progressBar.max = questions.length;
+
+    function showProgress() {
+      progressText.textContent = `本輪已答 ${answered} / ${questions.length} 題 · 答對 ${correct} 題`;
+      progressBar.value = answered;
+    }
 
     function showQuestion() {
       speech?.cancel();
@@ -105,11 +122,16 @@
       button.addEventListener('click', () => {
         const question = questions[questionIndex];
         const isCorrect = button.dataset.side === question.answer;
+        answered += 1;
+        if (isCorrect) {
+          correct += 1;
+        }
         button.setAttribute('aria-pressed', 'true');
         feedback.textContent = (isCorrect ? '答對了！' : '這題選錯了。') + question.explanation;
         for (const choice of answers) {
           choice.disabled = true;
         }
+        showProgress();
         next.textContent = questionIndex === questions.length - 1 ? '再練一輪' : '下一題';
         next.hidden = false;
         next.focus();
@@ -118,6 +140,11 @@
 
     next.addEventListener('click', () => {
       questionIndex = (questionIndex + 1) % questions.length;
+      if (questionIndex === 0) {
+        answered = 0;
+        correct = 0;
+        showProgress();
+      }
       showQuestion();
       scenario.focus();
     });
@@ -134,6 +161,7 @@
     }
 
     showQuestion();
+    showProgress();
   </script>
 </body>
 </html>
