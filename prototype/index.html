@@ -25,6 +25,23 @@
     }
     h2 { margin: 0 0 .5rem; font-size: 1.4rem; }
     .card p { margin: .5rem 0; }
+    .answers { display: grid; grid-template-columns: repeat(2, 1fr); gap: .75rem; margin: 1rem 0; }
+    button {
+      min-height: 44px;
+      padding: .5rem .85rem;
+      border: 1px solid #326657;
+      border-radius: .65rem;
+      background: #fff;
+      color: #174336;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #ad5a22; outline-offset: 2px; }
+    button:disabled { color: #526a62; border-color: #ceded5; cursor: default; }
+    button[aria-pressed="true"] { background: #e2efe7; border-color: #326657; }
+    .continue { background: #21604e; color: #fff; }
+    #scenario { font-size: 1.15rem; font-weight: 650; }
+    #feedback:not(:empty) { padding: .75rem; border-radius: .65rem; background: #edf4ef; }
   </style>
 </head>
 <body>
@@ -35,8 +52,88 @@
     </header>
     <section class="card" aria-labelledby="practice-title">
       <h2 id="practice-title">買進還是賣出？</h2>
-      <p>用虛構情境練習判斷買賣方向。</p>
+      <p>讀或聽完虛構情境，先念出你的答案，再選一個。</p>
+      <p id="scenario" tabindex="-1"></p>
+      <button type="button" id="listen" hidden>朗讀題目</button>
+      <div class="answers" id="answers">
+        <button type="button" data-side="buy" aria-pressed="false">買進</button>
+        <button type="button" data-side="sell" aria-pressed="false">賣出</button>
+      </div>
+      <p id="feedback" role="status"></p>
+      <button type="button" class="continue" id="next" hidden>下一題</button>
     </section>
   </main>
+  <script>
+    const questions = [
+      {
+        text: '小安手上沒有青芽公司的股票，現在想取得這家公司的股票。他要選哪一邊？',
+        answer: 'buy',
+        explanation: '想取得股票，就選「買進」。'
+      },
+      {
+        text: '小安已經持有青芽公司的股票，現在想把手上的股票換回現金。他要選哪一邊？',
+        answer: 'sell',
+        explanation: '把持有的股票換回現金，就選「賣出」。'
+      },
+      {
+        text: '小安已經有一張青芽公司的股票，還想再多持有一張。他要選哪一邊？',
+        answer: 'buy',
+        explanation: '想增加持有的股票，就選「買進」。'
+      }
+    ];
+
+    const scenario = document.querySelector('#scenario');
+    const listen = document.querySelector('#listen');
+    const answers = document.querySelectorAll('[data-side]');
+    const feedback = document.querySelector('#feedback');
+    const next = document.querySelector('#next');
+    const speech = window.speechSynthesis;
+    let questionIndex = 0;
+
+    function showQuestion() {
+      speech?.cancel();
+      scenario.textContent = questions[questionIndex].text;
+      feedback.textContent = '';
+      next.hidden = true;
+      for (const button of answers) {
+        button.disabled = false;
+        button.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    for (const button of answers) {
+      button.addEventListener('click', () => {
+        const question = questions[questionIndex];
+        const isCorrect = button.dataset.side === question.answer;
+        button.setAttribute('aria-pressed', 'true');
+        feedback.textContent = (isCorrect ? '答對了！' : '這題選錯了。') + question.explanation;
+        for (const choice of answers) {
+          choice.disabled = true;
+        }
+        next.textContent = questionIndex === questions.length - 1 ? '再練一輪' : '下一題';
+        next.hidden = false;
+        next.focus();
+      });
+    }
+
+    next.addEventListener('click', () => {
+      questionIndex = (questionIndex + 1) % questions.length;
+      showQuestion();
+      scenario.focus();
+    });
+
+    if (speech && 'SpeechSynthesisUtterance' in window) {
+      listen.hidden = false;
+      listen.addEventListener('click', () => {
+        speech.cancel();
+        const reading = new SpeechSynthesisUtterance(scenario.textContent);
+        reading.lang = 'zh-TW';
+        reading.rate = 0.9;
+        speech.speak(reading);
+      });
+    }
+
+    showQuestion();
+  </script>
 </body>
 </html>
