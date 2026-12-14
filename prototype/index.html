@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>股票入門練習</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #172d29;
+      background: #edf4ef;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; line-height: 1.6; }
+    main { width: min(100% - 2rem, 34rem); margin: 3rem auto; }
+    h1 { margin: 0 0 .45rem; line-height: 1.2; font-size: clamp(2rem, 7vw, 3rem); }
+    header p { margin: 0; color: #3c5750; }
+    .card {
+      margin-top: 1.5rem;
+      padding: clamp(1rem, 5vw, 1.75rem);
+      border: 1px solid #ceded5;
+      border-radius: 1.25rem;
+      background: #fff;
+    }
+    h2 { margin: 0 0 .5rem; font-size: 1.4rem; }
+    .card p { margin: .5rem 0; }
+    .answers { display: grid; grid-template-columns: 1fr; gap: .75rem; margin: 1rem 0; }
+    button {
+      min-height: 44px;
+      padding: .5rem .85rem;
+      border: 1px solid #326657;
+      border-radius: .65rem;
+      background: #fff;
+      color: #174336;
+      font: inherit;
+      cursor: pointer;
+    }
+    button:focus-visible { outline: 3px solid #ad5a22; outline-offset: 2px; }
+    button:disabled { color: #526a62; border-color: #ceded5; cursor: default; }
+    button[aria-pressed="true"] { background: #e2efe7; border-color: #326657; }
+    .continue { background: #21604e; color: #fff; }
+    #scenario { font-size: 1.15rem; font-weight: 650; }
+    #feedback:not(:empty) { padding: .75rem; border-radius: .65rem; background: #edf4ef; }
+    #feedback.incorrect { background: #fff0f0; color: #9b2020; border: 1px solid #cf6666; }
+    .progress { margin-top: 1.25rem; padding-top: .85rem; border-top: 1px solid #ceded5; }
+    .progress p { margin: 0 0 .35rem; font-variant-numeric: tabular-nums; }
+    progress { display: block; width: 100%; height: .65rem; accent-color: #21604e; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>股票入門練習</h1>
+      <p>從名詞、計算到風險判斷，每輪練習 6 題。</p>
+    </header>
+    <section class="card" aria-labelledby="practice-title">
+      <h2 id="practice-title">股票情境挑戰</h2>
+      <p>讀或聽完題目，先想想原因，再選一個答案。計算題可用紙筆。</p>
+      <p id="category"></p>
+      <p id="scenario" tabindex="-1"></p>
+      <button type="button" id="listen" hidden>朗讀題目</button>
+      <div class="answers" id="answers"></div>
+      <p id="feedback" role="status"></p>
+      <button type="button" class="continue" id="next" hidden>下一題</button>
+      <div class="progress">
+        <p id="progress-text" role="status"></p>
+        <progress id="progress-bar" aria-label="本輪答題進度"></progress>
+      </div>
+    </section>
+  </main>
+  <script>
+    const questionBank = [
+  {
+    "category": "基本名詞",
+    "text": "買下公司股票，通常代表什麼？",
+    "options": [
+      "借錢給公司",
+      "持有公司的一小部分所有權",
+      "保證每年收到固定利息"
+    ],
+    "answer": 1,
+    "explanation": "股票代表公司的一部分所有權。股價和股利都沒有保證，與固定利息不同。"
+  },
+  {
+    "category": "價格漲跌",
+    "text": "一股從 50 元漲到 55 元，漲幅是多少？",
+    "options": [
+      "5%",
+      "10%",
+      "55%"
+    ],
+    "answer": 1,
+    "explanation": "上漲 5 元，除以原價 50 元，得到 10%。漲幅要用原價作為計算基準。"
+  },
+  {
+    "category": "報酬計算",
+    "text": "以每股 40 元買進 10 股，再以每股 43 元全部賣出。不計費用，賺了多少？",
+    "options": [
+      "3 元",
+      "30 元",
+      "430 元"
+    ],
+    "answer": 1,
+    "explanation": "每股賺 3 元，10 股共賺 30 元。430 元是賣出總金額，還要扣掉原本投入的 400 元。"
+  },
+  {
+    "category": "交易成本",
+    "text": "買進花了 1,000 元，賣出收到 1,020 元。買賣費用合計 25 元，最後結果是？",
+    "options": [
+      "賺 20 元",
+      "賺 45 元",
+      "虧 5 元"
+    ],
+    "answer": 2,
+    "explanation": "價差獲利是 20 元，再扣除 25 元費用，最後虧 5 元。這裡使用假設費用練習，實際費用依市場和交易方式而異。"
+  },
+  {
+    "category": "基本名詞",
+    "text": "「股利」比較接近哪個意思？",
+    "options": [
+      "公司決定分配給股東的現金或股票",
+      "股價每天增加的金額",
+      "買股票一定會收到的固定收入"
+    ],
+    "answer": 0,
+    "explanation": "股利是公司決定分配給股東的現金或股票。是否發放、發多少都不保證。"
+  },
+  {
+    "category": "風險判斷",
+    "text": "一家公司去年股價漲了一倍，能否推論今年也一定上漲？",
+    "options": [
+      "一定，去年已經證明了",
+      "不能，過去表現不保證未來結果",
+      "只要現在買就沒有風險"
+    ],
+    "answer": 1,
+    "explanation": "過去上漲不代表未來一定上漲。公司營運、市場和價格都可能改變，也可能虧損。"
+  },
+  {
+    "category": "分散風險",
+    "text": "把所有資金只投入一家公司，主要多了哪一種風險？",
+    "options": [
+      "這家公司出問題時，整體資金受影響很大",
+      "每天一定要交易",
+      "買進後一定無法賣出"
+    ],
+    "answer": 0,
+    "explanation": "資金集中在單一公司，公司的壞消息就可能大幅影響整體資金。分散持有能降低集中風險，但不能消除所有風險。"
+  },
+  {
+    "category": "價格漲跌",
+    "text": "股價先從 100 元跌到 80 元，再上漲 20%，現在是多少？",
+    "options": [
+      "96 元",
+      "100 元",
+      "120 元"
+    ],
+    "answer": 0,
+    "explanation": "第二次的 20% 以 80 元計算，上漲 16 元後為 96 元。跌 20% 後再漲 20%，不會剛好回到原價。"
+  },
+  {
+    "category": "委託概念",
+    "text": "你設定「最多每股 50 元買進」的限價委託，市場一直沒有人願意以 50 元或更低的價格賣出，可能怎樣？",
+    "options": [
+      "一定會用 50 元買到",
+      "可能一直沒有成交",
+      "系統一定改用 60 元買進"
+    ],
+    "answer": 1,
+    "explanation": "限價委託限制你願意接受的價格，卻不保證成交。還需要有可配對的賣方和足夠的數量。"
+  },
+  {
+    "category": "投資資訊",
+    "text": "看到「保證獲利、穩賺不賠」的薦股訊息，較合理的第一步是？",
+    "options": [
+      "立刻匯款，避免錯過",
+      "先查證來源與風險，暫不依保證說法投入",
+      "轉傳越多人越安全"
+    ],
+    "answer": 1,
+    "explanation": "投資可能虧損。保證獲利的說法是警訊，應查證來源、理解風險，避免因催促而匯款。"
+  },
+  {
+    "category": "買賣情境",
+    "text": "你持有某公司 10 股，賣出其中 4 股後，還持有多少股？",
+    "options": [
+      "0 股",
+      "4 股",
+      "6 股"
+    ],
+    "answer": 2,
+    "explanation": "10 股減去賣出的 4 股，還剩 6 股。賣出部分持股，不會自動賣掉全部。"
+  },
+  {
+    "category": "風險判斷",
+    "text": "兩支股票每股分別是 10 元和 100 元，只看這個價格，能判斷哪一支比較值得買嗎？",
+    "options": [
+      "10 元的必定比較划算",
+      "100 元的必定比較好",
+      "不能，還要了解公司與風險等資訊"
+    ],
+    "answer": 2,
+    "explanation": "每股價格高低不足以判斷是否值得買，也不代表風險大小。還需要了解公司、估值與自己的承受能力。"
+  }
+];
+
+    const scenario = document.querySelector('#scenario');
+    const listen = document.querySelector('#listen');
+    const answerPanel = document.querySelector('#answers');
+    const category = document.querySelector('#category');
+    let answers = [];
+    let questions = createRound();
+
+    function createRound() {
+      const shuffled = [...questionBank];
+      for (let i = shuffled.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled.slice(0, 6);
+    }
+    const feedback = document.querySelector('#feedback');
+    const next = document.querySelector('#next');
+    const progressText = document.querySelector('#progress-text');
+    const progressBar = document.querySelector('#progress-bar');
+    const speech = window.speechSynthesis;
+    let questionIndex = 0;
+    let answered = 0;
+    let correct = 0;
+    progressBar.max = questions.length;
+
+    function showProgress() {
+      progressText.textContent = `本輪已答 ${answered} / ${questions.length} 題 · 答對 ${correct} 題`;
+      progressBar.value = answered;
+    }
+
+    function showQuestion() {
+      speech?.cancel();
+      const question = questions[questionIndex];
+      scenario.textContent = question.text;
+      category.textContent = question.category;
+      answerPanel.replaceChildren();
+      answers = question.options.map((option, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = option;
+        button.setAttribute('aria-pressed', 'false');
+        button.addEventListener('click', () => answerQuestion(button, index));
+        answerPanel.append(button);
+        return button;
+      });
+      feedback.textContent = '';
+      feedback.classList.remove('incorrect');
+      next.hidden = true;
+      for (const button of answers) {
+        button.disabled = false;
+        button.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    function answerQuestion(button, index) {
+        if (button.disabled) return;
+        const question = questions[questionIndex];
+        const isCorrect = index === question.answer;
+        answered += 1;
+        if (isCorrect) {
+          correct += 1;
+        }
+        button.setAttribute('aria-pressed', 'true');
+        feedback.classList.toggle('incorrect', !isCorrect);
+        feedback.textContent = (isCorrect ? '答對了！' : '這題選錯了。正確答案是「' + question.options[question.answer] + '」。') + question.explanation;
+        for (const choice of answers) {
+          choice.disabled = true;
+        }
+        showProgress();
+        next.textContent = questionIndex === questions.length - 1 ? '再練一輪' : '下一題';
+        next.hidden = false;
+        next.focus();
+    }
+
+    next.addEventListener('click', () => {
+      questionIndex = (questionIndex + 1) % questions.length;
+      if (questionIndex === 0) {
+        questions = createRound();
+        answered = 0;
+        correct = 0;
+        showProgress();
+      }
+      showQuestion();
+      scenario.focus();
+    });
+
+    if (speech && 'SpeechSynthesisUtterance' in window) {
+      listen.hidden = false;
+      listen.addEventListener('click', () => {
+        speech.cancel();
+        const reading = new SpeechSynthesisUtterance(scenario.textContent + '。選項：' + questions[questionIndex].options.join('；'));
+        reading.lang = 'zh-TW';
+        reading.rate = 0.9;
+        speech.speak(reading);
+      });
+    }
+
+    showQuestion();
+    showProgress();
+  </script>
+</body>
+</html>
